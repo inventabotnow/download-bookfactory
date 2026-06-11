@@ -4,6 +4,12 @@ on:
   release:
     types: [published]
 
+# Deleting releases and tags requires write access to repo contents.
+# Without this the default GITHUB_TOKEN is read-only and deleteRelease
+# fails with 403 "Resource not accessible by integration".
+permissions:
+  contents: write
+
 jobs:
   cleanup:
     runs-on: ubuntu-latest
@@ -26,12 +32,16 @@ jobs:
 
             // Skip index 0 (the one just published), delete the rest
             for (const release of sorted.slice(1)) {
-              console.log(`Deleting release: ${release.tag_name}`);
-              await github.rest.repos.deleteRelease({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                release_id: release.id
-              });
+              try {
+                console.log(`Deleting release: ${release.tag_name}`);
+                await github.rest.repos.deleteRelease({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  release_id: release.id
+                });
+              } catch (e) {
+                console.log(`Could not delete release ${release.tag_name}: ${e.message}`);
+              }
 
               try {
                 await github.rest.git.deleteRef({
